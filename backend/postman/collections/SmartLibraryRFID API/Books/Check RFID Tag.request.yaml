@@ -1,0 +1,14 @@
+$kind: http-request
+order: 9000
+method: POST
+url: '{{base_url}}/api/books/check-rfid'
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "rfidTag": "RFID-001",
+      "copyId": null
+    }

@@ -1,5 +1,16 @@
 import express from 'express'
-import { addBook, addBookCopy, updateBook, getBooks, getBookById, archiveBook, getArchivedBooks, restoreBook, checkRfidTag } from '../controllers/bookController.js'
+import { 
+    addBook, 
+    addBookCopy, 
+    updateBook, 
+    getBooks, 
+    getBookById, 
+    archiveBook, 
+    getArchivedBooks, 
+    restoreBook, 
+    checkRfidTag,
+    deleteBookCopy 
+} from '../controllers/bookController.js'
 import { requireAuth } from "../middleware/requireAuth.js";
 import { requireAdmin } from "../middleware/requireAdmin.js";
 
@@ -18,5 +29,7 @@ router.patch('/:bookId/restore', requireAuth, requireAdmin, restoreBook)
 router.patch('/:bookId/archive', requireAuth, requireAdmin, archiveBook)
 
 router.post('/check-rfid', checkRfidTag)
+
+router.delete('/copies/:copyId', requireAuth, requireAdmin, deleteBookCopy)
 
 export default router

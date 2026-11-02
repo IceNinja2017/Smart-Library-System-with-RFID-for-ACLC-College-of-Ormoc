@@ -1,0 +1,8 @@
+$kind: http-request
+order: 10000
+method: DELETE
+url: '{{base_url}}/api/books/books/copies/{{copyId}}'
+headers:
+  - key: Authorization
+    value: 'Bearer {{access_token}}'
+    description: 'Admin access token required'

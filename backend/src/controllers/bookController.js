@@ -262,6 +262,12 @@ export const getBooks = async (req, res) => {
     const books = await prisma.book.findMany({
       where,
       include: {
+        copies: {
+          select: {
+            available: true,
+            rfidTag: true,
+          },
+        },
         _count: {
           select: { copies: true },
         },
@@ -767,6 +773,46 @@ export const checkRfidTag = async (req, res) => {
 
     return res.status(500).json({
       message: 'Failed to validate RFID tag.',
+    })
+  }
+}
+
+// DELETE /api/books/copies/:copyId
+export const deleteBookCopy = async (req, res) => {
+  try {
+    const { copyId } = req.params
+
+    // Check whether the physical copy exists.
+    const existingCopy = await prisma.bookCopy.findUnique({
+      where: { id: copyId },
+    })
+
+    if (!existingCopy) {
+      return res.status(404).json({
+        message: 'Book copy not found.',
+      })
+    }
+
+    // Prevent deletion if the copy is currently borrowed.
+    if (!existingCopy.available) {
+      return res.status(400).json({
+        message: 'Cannot delete a borrowed book copy.',
+      })
+    }
+
+    // Delete the physical copy.
+    await prisma.bookCopy.delete({
+      where: { id: copyId },
+    })
+
+    return res.status(200).json({
+      message: 'Physical book copy deleted successfully.',
+    })
+  } catch (error) {
+    console.error('Delete book copy error:', error)
+
+    return res.status(500).json({
+      message: 'Failed to delete physical book copy.',
     })
   }
 }
