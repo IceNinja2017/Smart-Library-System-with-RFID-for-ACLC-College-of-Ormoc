@@ -259,23 +259,41 @@ export default function BookModal({
                   {bookCopies.map((copy, index) => (
                     <div
                       key={index}
-                      className="flex items-end gap-2 p-3 bg-gray-50 border border-gray-200 rounded-lg"
+                      className="p-3 bg-gray-50 border border-gray-200 rounded-lg space-y-3"
                     >
 
-                      <div className="flex-1 min-w-0">
-
-                        <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs font-semibold text-gray-700">
                           Physical Copy {index + 1}
+                        </label>
+
+                        <button
+                          type="button"
+                          onClick={() => onRemoveBookCopy(index)}
+                          disabled={submitting}
+                          title="Remove copy"
+                          className="p-2 rounded-lg text-red-600 hover:bg-red-50 disabled:opacity-50"
+                        >
+                          <Trash2 size={17} />
+                        </button>
+                      </div>
+
+                      {/* RFID TAG */}
+                      <div>
+                        <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                          RFID Tag
+                          <span className="text-gray-400 font-normal ml-1">
+                            (Optional)
+                          </span>
                         </label>
 
                         <input
                           type="text"
-                          value={copy.rfidTag}
+                          value={copy.rfidTag || ''}
                           onChange={(e) =>
-                            onUpdateBookCopy(
-                              index,
-                              e.target.value
-                            )
+                            onUpdateBookCopy(index, {
+                              rfidTag: e.target.value,
+                            })
                           }
                           placeholder="Enter RFID tag (optional)"
                           disabled={submitting}
@@ -285,18 +303,33 @@ export default function BookModal({
                         <p className="text-[11px] text-gray-400 mt-1">
                           Leave blank if this copy has no RFID tag yet.
                         </p>
-
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() => onRemoveBookCopy(index)}
-                        disabled={submitting}
-                        title="Remove copy"
-                        className="p-2.5 rounded-lg text-red-600 hover:bg-red-50 disabled:opacity-50"
-                      >
-                        <Trash2 size={17} />
-                      </button>
+                      {/* CONDITION STATUS */}
+                      <div>
+                        <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                          Condition Status
+                        </label>
+
+                        <select
+                          value={copy.status || 'GOOD'}
+                          onChange={(e) =>
+                            onUpdateBookCopy(index, {
+                              status: e.target.value,
+                            })
+                          }
+                          disabled={submitting}
+                          className="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm outline-none focus:border-[#1746A2] disabled:bg-gray-100"
+                        >
+                          <option value="GOOD">Good</option>
+                          <option value="DAMAGED">Damaged</option>
+                          <option value="MISSING">Missing</option>
+                        </select>
+
+                        <p className="text-[11px] text-gray-400 mt-1">
+                          Damaged or missing copies will be registered as unavailable.
+                        </p>
+                      </div>
 
                     </div>
                   ))}
@@ -304,6 +337,7 @@ export default function BookModal({
                 </div>
               )}
 
+              {/* TOTAL COPIES */}
               <div className="flex items-center justify-between border-t border-gray-100 pt-3">
 
                 <span className="text-sm text-gray-600">
@@ -345,13 +379,11 @@ export default function BookModal({
               )}
 
               <span className="flex items-center gap-2 text-sm font-semibold text-[#1746A2]">
-
                 <UploadCloud size={17} />
 
                 {imageFile
                   ? 'Choose a different image'
                   : 'Upload book cover'}
-
               </span>
 
               <span className="text-xs text-gray-500 mt-1">

@@ -1,26 +1,32 @@
 $kind: http-request
 order: 4000
 method: POST
-url: '{{base_url}}/api/books'
+url: "{{base_url}}/api/books"
 headers:
   - key: Content-Type
     value: application/json
   - key: Authorization
-    value: 'Bearer {{access_token}}'
-    description: 'Admin access token required'
+    value: Bearer {{access_token}}
+    description: Admin access token required
 body:
   type: json
   content: |-
     {
-      "title": "The Great Gatsby",
-      "author": "F. Scott Fitzgerald",
-      "isbn": "978-0-7432-7356-5",
-      "category": "Fiction",
-      "shelfNumber": "A-12",
+      "title": "Fabric Blooms: 42 Flowers to Make, Wear & Adorn Your Life",
+      "author": "Megan Hunt",
+      "isbn": "978-1-4547-0801-8",
+      "category": "Arts & Crafts",
+      "shelfNumber": "F-1",
       "imageUrl": null,
       "copies": [
-        { "rfidTag": "RFID-001" },
-        { "rfidTag": "RFID-002" }
+        {
+          "rfidTag": null,
+          "status": "GOOD"
+        },
+        {
+          "rfidTag": null,
+          "status": "DAMAGED"
+        }
       ]
     }
-examples: './.resources/Add Book.resources/examples'
+examples: ./.resources/Add Book.resources/examples

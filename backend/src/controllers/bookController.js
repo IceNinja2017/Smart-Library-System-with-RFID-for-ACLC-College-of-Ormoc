@@ -35,7 +35,10 @@ export const addBook = async (req, res) => {
       })
     }
 
-    // Validate the RFID tags provided for each copy
+    // Allowed physical copy conditions
+    const validStatuses = ['GOOD', 'MISSING', 'DAMAGED']
+
+    // Validate each physical copy
     for (let i = 0; i < copies.length; i++) {
       const copy = copies[i]
 
@@ -45,12 +48,23 @@ export const addBook = async (req, res) => {
         })
       }
 
+      // Validate RFID tag
       if (
         copy.rfidTag != null &&
         (typeof copy.rfidTag !== 'string' || !copy.rfidTag.trim())
       ) {
         return res.status(400).json({
           message: `RFID tag for copy ${i + 1} must be a non-empty string or null.`,
+        })
+      }
+
+      // Validate physical condition
+      if (
+        copy.status != null &&
+        !validStatuses.includes(copy.status)
+      ) {
+        return res.status(400).json({
+          message: `Copy ${i + 1} has an invalid condition status.`,
         })
       }
     }
@@ -70,10 +84,14 @@ export const addBook = async (req, res) => {
         : shelfNumber ?? null
 
     const normalizedImageUrl =
-      typeof imageUrl === 'string' ? imageUrl.trim() || null : imageUrl ?? null
+      typeof imageUrl === 'string'
+        ? imageUrl.trim() || null
+        : imageUrl ?? null
 
     const normalizedSynopsis =
-      typeof synopsis === 'string' ? synopsis.trim() || null : synopsis ?? null
+      typeof synopsis === 'string'
+        ? synopsis.trim() || null
+        : synopsis ?? null
 
     if (
       (normalizedIsbn !== null && typeof normalizedIsbn !== 'string') ||
@@ -92,7 +110,9 @@ export const addBook = async (req, res) => {
     // Avoid duplicate RFID tags within this request
     const rfidTags = copies
       .map((copy) =>
-        typeof copy.rfidTag === 'string' ? copy.rfidTag.trim() : null
+        typeof copy.rfidTag === 'string'
+          ? copy.rfidTag.trim()
+          : null
       )
       .filter(Boolean)
 
@@ -115,12 +135,21 @@ export const addBook = async (req, res) => {
         synopsis: normalizedSynopsis,
 
         copies: {
-          create: copies.map((copy) => ({
-            rfidTag:
-              typeof copy.rfidTag === 'string'
-                ? copy.rfidTag.trim() || null
-                : null,
-          })),
+          create: copies.map((copy) => {
+            const status = copy.status || 'GOOD'
+
+            return {
+              rfidTag:
+                typeof copy.rfidTag === 'string'
+                  ? copy.rfidTag.trim() || null
+                  : null,
+
+              status,
+
+              // Only GOOD copies are initially available
+              available: status === 'GOOD',
+            }
+          }),
         },
       },
       include: {
@@ -155,7 +184,10 @@ export const addBook = async (req, res) => {
 export const addBookCopy = async (req, res) => {
   try {
     const { bookId } = req.params
-    const { rfidTag } = req.body
+    const { rfidTag, status } = req.body
+
+    // Allowed physical copy conditions
+    const validStatuses = ['GOOD', 'MISSING', 'DAMAGED']
 
     // Validate optional RFID tag
     if (
@@ -164,6 +196,16 @@ export const addBookCopy = async (req, res) => {
     ) {
       return res.status(400).json({
         message: 'RFID tag must be a non-empty string or null.',
+      })
+    }
+
+    // Default condition to GOOD
+    const normalizedStatus = status || 'GOOD'
+
+    // Validate physical condition
+    if (!validStatuses.includes(normalizedStatus)) {
+      return res.status(400).json({
+        message: 'Invalid condition status. Use GOOD, MISSING, or DAMAGED.',
       })
     }
 
@@ -183,10 +225,16 @@ export const addBookCopy = async (req, res) => {
     const copy = await prisma.bookCopy.create({
       data: {
         bookId: existingBook.id,
+
         rfidTag:
           typeof rfidTag === 'string'
             ? rfidTag.trim() || null
             : null,
+
+        status: normalizedStatus,
+
+        // Only GOOD copies are initially available
+        available: normalizedStatus === 'GOOD',
       },
     })
 
@@ -266,6 +314,8 @@ export const getBooks = async (req, res) => {
           select: {
             available: true,
             rfidTag: true,
+            status: true,
+            createdAt: true,
           },
         },
         _count: {
@@ -318,8 +368,6 @@ export const getBookById = async (req, res) => {
 
 // PUT /api/books/:bookId
 // Update catalogue information only, not physical copies
-
-
 export const updateBook = async (req, res) => {
   try {
     const { bookId } = req.params
@@ -334,6 +382,8 @@ export const updateBook = async (req, res) => {
       synopsis,
       copies,
     } = req.body
+
+    const validStatuses = ['GOOD', 'MISSING', 'DAMAGED']
 
     // 1. Check that the book exists and is not archived
     const existingBook = await prisma.book.findFirst({
@@ -372,6 +422,7 @@ export const updateBook = async (req, res) => {
           })
         }
 
+        // Validate RFID tag
         if (
           !Object.prototype.hasOwnProperty.call(copy, 'rfidTag') ||
           (copy.rfidTag !== null &&
@@ -380,6 +431,16 @@ export const updateBook = async (req, res) => {
         ) {
           return res.status(400).json({
             message: `Copy ${i + 1} must provide an RFID tag or null.`,
+          })
+        }
+
+        // Validate condition if supplied
+        if (
+          copy.status !== undefined &&
+          !validStatuses.includes(copy.status)
+        ) {
+          return res.status(400).json({
+            message: `Copy ${i + 1} has an invalid condition status. Use GOOD, MISSING, or DAMAGED.`,
           })
         }
       }
@@ -547,18 +608,30 @@ export const updateBook = async (req, res) => {
           }
         }
 
-        // Apply each RFID change to its existing copy
+        // Apply RFID and condition changes to each existing copy
         for (const copy of copies) {
+          const copyData = {
+            rfidTag:
+              typeof copy.rfidTag === 'string'
+                ? copy.rfidTag.trim() || null
+                : null,
+          }
+
+          // Only update condition when status is provided
+          if (copy.status !== undefined) {
+            copyData.status = copy.status
+
+            // Unusable copies must not be borrowable
+            if (copy.status === 'MISSING' || copy.status === 'DAMAGED') {
+              copyData.available = false
+            }
+          }
+
           await tx.bookCopy.update({
             where: {
               id: copy.id.trim(),
             },
-            data: {
-              rfidTag:
-                typeof copy.rfidTag === 'string'
-                  ? copy.rfidTag.trim() || null
-                  : null,
-            },
+            data: copyData,
           })
         }
       }

@@ -3,6 +3,7 @@ model BookCopy {
   bookId    String   @db.Uuid
   rfidTag   String?  @unique
   available Boolean  @default(true)
+  status    ConditionStatus @default(GOOD)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
