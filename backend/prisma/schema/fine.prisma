@@ -1,0 +1,14 @@
+model Fine {
+  id            String    @id @default(uuid()) @db.Uuid
+  profileId     String    @db.Uuid
+  transactionId String    @db.Uuid
+  amount        Decimal   @db.Decimal(10, 2)
+  paid          Boolean   @default(false)
+  paidAt        DateTime?
+  createdAt     DateTime  @default(now())
+
+  profile     Profile           @relation(fields: [profileId], references: [id])
+  transaction BorrowTransaction @relation(fields: [transactionId], references: [id])
+
+  @@index([profileId])
+}

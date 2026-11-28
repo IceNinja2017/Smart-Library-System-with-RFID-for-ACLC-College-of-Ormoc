@@ -1,17 +1,19 @@
 model Profile {
-  id              String         @id @db.Uuid
-  fullName        String         @map("full_name")
-  role            UserRole       @default(PENDING)
-  approvalStatus  ApprovalStatus @default(PENDING) @map("approval_status")
-  requestedRole   RequestedRole? @map("requested_role")
-  contactNumber   String?        @map("contact_number")
-  usn             String?        @unique
-  rejectionReason String?        @map("rejection_reason")
-  reviewedAt      DateTime?      @map("reviewed_at")
-  createdAt       DateTime       @default(now()) @map("created_at")
-  updatedAt       DateTime       @updatedAt @map("updated_at")
+  id                 String         @id @db.Uuid
+  fullName           String         @map("full_name")
+  role               UserRole       @default(PENDING)
+  approvalStatus     ApprovalStatus @default(PENDING) @map("approval_status")
+  requestedRole      RequestedRole? @map("requested_role")
+  contactNumber      String?        @map("contact_number")
+  usn                String?        @unique
+  rejectionReason    String?        @map("rejection_reason")
+  outstandingBalance Decimal        @default(0) @db.Decimal(10, 2)
+  reviewedAt         DateTime?      @map("reviewed_at")
+  createdAt          DateTime       @default(now()) @map("created_at")
+  updatedAt          DateTime       @updatedAt @map("updated_at")
 
   borrowTransactions BorrowTransaction[]
+  fines              Fine[]
 
   @@map("profiles")
 }

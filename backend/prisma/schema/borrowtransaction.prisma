@@ -12,6 +12,8 @@ model BorrowTransaction {
   profile  Profile  @relation(fields: [profileId], references: [id], onDelete: Restrict)
   bookCopy BookCopy @relation(fields: [bookCopyId], references: [id], onDelete: Restrict)
 
+  fines Fine[]
+
   @@index([profileId])
   @@index([bookCopyId])
   @@index([status, dueDate])
