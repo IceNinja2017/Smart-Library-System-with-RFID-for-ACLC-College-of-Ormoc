@@ -1,4 +1,3 @@
-
 import prisma from "../config/database.js";
 
 // POST /api/books
@@ -682,6 +681,101 @@ export const updateBook = async (req, res) => {
   }
 }
 
+export const updateBookCopy = async (req, res) => {
+  try {
+    const { copyId } = req.params
+    const { rfidTag, status } = req.body
+
+    const validStatuses = ['GOOD', 'MISSING', 'DAMAGED']
+
+    // Check whether the copy exists
+    const existingCopy = await prisma.bookCopy.findUnique({
+      where: { id: copyId },
+    })
+
+    if (!existingCopy) {
+      return res.status(404).json({
+        message: 'Book copy not found.',
+      })
+    }
+
+    // Validate RFID tag if provided
+    if (rfidTag !== undefined) {
+      if (
+        rfidTag !== null &&
+        (typeof rfidTag !== 'string' || !rfidTag.trim())
+      ) {
+        return res.status(400).json({
+          message: 'RFID tag must be a non-empty string or null.',
+        })
+      }
+    }
+
+    // Validate condition if provided
+    if (status !== undefined && !validStatuses.includes(status)) {
+      return res.status(400).json({
+        message: 'Invalid condition status. Use GOOD, MISSING, or DAMAGED.',
+      })
+    }
+
+    // Prepare update fields
+    const data = {}
+
+    if (rfidTag !== undefined) {
+      data.rfidTag =
+        typeof rfidTag === 'string' ? rfidTag.trim() : null
+    }
+
+    if (status !== undefined) {
+      data.status = status
+
+      if (status === 'MISSING' || status === 'DAMAGED') {
+        data.available = false
+      }
+
+      if (status === 'GOOD') {
+        // Check whether the copy is currently borrowed
+        const activeBorrow = await prisma.borrowTransaction.findFirst({
+          where: {
+            bookCopyId: copyId,
+            returnedAt: null,
+          },
+          select: {
+            id: true,
+          },
+        })
+
+        // A borrowed copy must remain unavailable
+        data.available = !activeBorrow
+      }
+    }
+
+    const updatedCopy = await prisma.bookCopy.update({
+      where: { id: copyId },
+      data,
+      include: {
+        book: true,
+      },
+    })
+
+    return res.status(200).json({
+      message: 'Book copy updated successfully.',
+      copy: updatedCopy,
+    })
+  } catch (error) {
+    console.error('Update book copy error:', error)
+
+    if (error.code === 'P2002') {
+      return res.status(409).json({
+        message: 'That RFID tag is already assigned to another book copy.',
+      })
+    }
+
+    return res.status(500).json({
+      message: 'Failed to update book copy.',
+    })
+  }
+}
 
 // DELETE /api/books/:bookId
 // Soft-delete: archive the book instead of permanently deleting it

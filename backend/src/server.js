@@ -51,23 +51,50 @@ app.use("/api/borrow", borrowRoutes);
 
 const io = initSocket(server);
 
+let rfidReaderConnected = false;
+
+// Send the current reader status to newly connected clients.
+io.on("connection", (socket) => {
+  socket.emit("rfid-status", {
+    connected: rfidReaderConnected,
+  });
+});
+
 // ================= SERVER START =================
 
 server.listen(PORT, () => {
   console.log(`Smart Library API running on port ${PORT}`);
 
-startRFIDScanner(async (uid) => {
-  console.log("RFID UID received:", uid);
+  startRFIDScanner(
+    // Handle scanned RFID tags.
+    async (uid) => {
+      console.log("RFID UID received:", uid);
 
-  const result = await handleRFID(uid);
+      const result = await handleRFID(uid);
 
-  // Ignore duplicate scans.
-  if (result.ignored) return;
+      // Ignore duplicate scans.
+      if (result.ignored) return;
 
-  console.log("RFID Result:", result.type);
+      console.log("RFID Result:", result.type);
 
-  io.emit("rfid-result", result);
-});
+      io.emit("rfid-result", result);
+    },
 
-startScanning();
+    // Handle physical RFID reader connection status.
+    (connected) => {
+      rfidReaderConnected = connected;
+
+      console.log(
+        connected
+          ? "RFID reader is connected."
+          : "RFID reader is disconnected."
+      );
+
+      io.emit("rfid-status", {
+        connected: rfidReaderConnected,
+      });
+    }
+  );
+
+  startScanning();
 });

@@ -41,12 +41,12 @@ const navigation = [
     icon: ArrowLeftRight,
     end: false,
   },
-  // {
-  //   label: 'RFID Scanner',
-  //   path: '/admin/rfid',
-  //   icon: Radio,
-  //   end: false,
-  // },
+  {
+    label: 'RFID Scanner',
+    path: '/admin/rfid',
+    icon: Radio,
+    end: false,
+  },
 ]
 
 export default function AdminLayout() {

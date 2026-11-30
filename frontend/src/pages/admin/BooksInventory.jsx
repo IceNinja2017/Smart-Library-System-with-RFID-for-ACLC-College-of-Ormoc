@@ -206,6 +206,7 @@ function BooksInventory() {
   const [bookCopies, setBookCopies] = useState([])
 
   const [copyRfid, setCopyRfid] = useState('')
+  const [copyStatus, setCopyStatus] = useState('GOOD')
   const [submitting, setSubmitting] = useState(false)
 
   const ITEMS_PER_PAGE = 8
@@ -267,6 +268,7 @@ function BooksInventory() {
     setBookImageFile(null)
     setBookCopies([])
     setCopyRfid('')
+    setCopyStatus('GOOD')
   }
 
   const getCopies = (book) =>
@@ -680,12 +682,14 @@ function BooksInventory() {
   const openAddCopy = () => {
     setSelectedCopy(null)
     setCopyRfid('')
+    setCopyStatus('GOOD')
     setModal('copy')
   }
 
   const openEditCopy = (copy) => {
     setSelectedCopy(copy)
     setCopyRfid(copy.rfidTag || '')
+    setCopyStatus(copy.status || 'GOOD')
     setModal('copy')
   }
 
@@ -704,8 +708,10 @@ function BooksInventory() {
     try {
       const isEditing = Boolean(selectedCopy)
 
-      // RFID is optional. Empty input becomes null.
-      const rfidTag = copyRfid.trim() || null
+      const payload = {
+        rfidTag: copyRfid.trim() || null,
+        status: copyStatus,
+      }
 
       await apiRequest(
         isEditing
@@ -713,11 +719,10 @@ function BooksInventory() {
           : `/books/${selectedBook.id}/copies`,
         {
           method: isEditing ? 'PATCH' : 'POST',
-          body: JSON.stringify({ rfidTag }),
+          body: JSON.stringify(payload),
         }
       )
 
-      // Refresh the selected book and its physical copies.
       const bookId = selectedBook.id
       const data = await apiRequest(`/books/${bookId}`)
       const updatedBook = data.book || data.data || data
@@ -725,18 +730,20 @@ function BooksInventory() {
       setSelectedBook(updatedBook)
       setSelectedCopy(null)
       setCopyRfid('')
+      setCopyStatus('GOOD')
       setModal('copies')
 
       await fetchBooks()
 
       showSuccess(
         isEditing
-          ? 'RFID tag updated successfully.'
+          ? 'Book copy updated successfully.'
           : 'New book copy added successfully.'
       )
+
     } catch (err) {
       console.error('Book copy submission error:', err)
-      setError(err.message || 'Failed to register book copy.')
+      setError(err.message || 'Failed to save book copy.')
     } finally {
       setSubmitting(false)
     }
@@ -936,6 +943,8 @@ function BooksInventory() {
           selectedCopy={selectedCopy}
           copyRfid={copyRfid}
           setCopyRfid={setCopyRfid}
+          copyStatus={copyStatus}
+          setCopyStatus={setCopyStatus}
           submitting={submitting}
           onClose={closeModal}
           onSubmit={handleCopySubmit}

@@ -1,4 +1,3 @@
-
 import { Server } from 'socket.io'
 
 let io = null
@@ -6,7 +5,7 @@ let io = null
 export const initSocket = (server) => {
   io = new Server(server, {
     cors: {
-      origin: process.env.CLIENT_URL,
+      origin: process.env.FRONTEND_URL || 'http://localhost:5173',
       methods: ['GET', 'POST'],
       credentials: true,
     },
@@ -24,9 +23,6 @@ export const initSocket = (server) => {
 }
 
 export const getIO = () => {
-  if (!io) {
-    throw new Error('Socket.IO has not been initialized.')
-  }
-
+  if (!io) throw new Error('Socket.IO has not been initialized.')
   return io
 }

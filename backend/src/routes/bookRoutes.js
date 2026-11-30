@@ -9,7 +9,8 @@ import {
     getArchivedBooks, 
     restoreBook, 
     checkRfidTag,
-    deleteBookCopy 
+    deleteBookCopy ,
+    updateBookCopy
 } from '../controllers/bookController.js'
 import { requireAuth } from "../middleware/requireAuth.js";
 import { requireAdmin } from "../middleware/requireAdmin.js";
@@ -24,7 +25,7 @@ router.post('/', requireAuth, requireAdmin, addBook)
 router.post('/:bookId/copies', requireAuth, requireAdmin, addBookCopy)
 
 router.put('/:bookId', requireAuth, requireAdmin, updateBook)
-
+router.patch('/copies/:copyId', requireAuth, requireAdmin, updateBookCopy)
 router.patch('/:bookId/restore', requireAuth, requireAdmin, restoreBook)
 router.patch('/:bookId/archive', requireAuth, requireAdmin, archiveBook)
 

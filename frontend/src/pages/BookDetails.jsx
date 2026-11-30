@@ -76,17 +76,34 @@ const BookDetails = () => {
     setRefreshKey((prev) => prev + 1)
   }
 
+  // Copy statistics
   const copies = Array.isArray(book?.copies) ? book.copies : []
   const totalCopies = copies.length
-  const availableCopies = copies.filter((copy) => copy.available).length
-  const borrowedCopies = totalCopies - availableCopies
+
+  const availableCopies = copies.filter(
+    (copy) => copy.status === 'GOOD' && copy.available
+  ).length
+
+  const borrowedCopies = copies.filter(
+    (copy) => copy.status === 'GOOD' && !copy.available
+  ).length
+
+  const unavailableCopies = copies.filter(
+    (copy) =>
+      copy.status === 'MISSING' || copy.status === 'DAMAGED'
+  ).length
 
   const availabilityStatus =
     totalCopies === 0
       ? 'No Copies'
       : availableCopies > 0
         ? 'Available'
-        : 'All Borrowed'
+        : borrowedCopies > 0
+          ? 'All Borrowed'
+          : 'Unavailable'
+
+  const isBookAvailable = availableCopies > 0
+  const isBookBorrowed = availableCopies === 0 && borrowedCopies > 0
 
   const formatDate = (date) => {
     if (!date) return 'Not available'
@@ -198,7 +215,6 @@ const BookDetails = () => {
 
       {/* Main Book Information */}
       <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-
         <div className="grid gap-8 p-5 sm:p-7 lg:grid-cols-[260px_1fr] lg:gap-10 lg:p-9">
 
           {/* Book Cover */}
@@ -260,14 +276,20 @@ const BookDetails = () => {
             <div className="mt-5">
               <span
                 className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-bold ${
-                  availableCopies > 0
+                  isBookAvailable
                     ? 'border-green-200 bg-green-50 text-green-700'
-                    : 'border-red-200 bg-red-50 text-red-700'
+                    : isBookBorrowed
+                      ? 'border-red-200 bg-red-50 text-red-700'
+                      : 'border-gray-200 bg-gray-100 text-gray-600'
                 }`}
               >
                 <span
                   className={`h-2 w-2 rounded-full ${
-                    availableCopies > 0 ? 'bg-green-500' : 'bg-red-500'
+                    isBookAvailable
+                      ? 'bg-green-500'
+                      : isBookBorrowed
+                        ? 'bg-red-500'
+                        : 'bg-gray-500'
                   }`}
                 />
                 {availabilityStatus}
@@ -281,8 +303,9 @@ const BookDetails = () => {
             </div>
 
             {/* Copy Statistics */}
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
 
+              {/* Total Copies */}
               <div className="rounded-xl border border-blue-100 bg-blue-50/70 p-4">
                 <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-lg bg-[#1746A2] text-white">
                   <Library size={18} />
@@ -297,6 +320,7 @@ const BookDetails = () => {
                 </p>
               </div>
 
+              {/* Available */}
               <div className="rounded-xl border border-green-100 bg-green-50/70 p-4">
                 <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-lg bg-green-600 text-white">
                   <CheckCircle2 size={18} />
@@ -311,7 +335,8 @@ const BookDetails = () => {
                 </p>
               </div>
 
-              <div className="col-span-2 rounded-xl border border-red-100 bg-red-50/70 p-4 sm:col-span-1">
+              {/* Borrowed */}
+              <div className="rounded-xl border border-red-100 bg-red-50/70 p-4">
                 <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-lg bg-[#D62828] text-white">
                   <AlertCircle size={18} />
                 </div>
@@ -322,6 +347,21 @@ const BookDetails = () => {
 
                 <p className="mt-1 text-xs font-semibold text-gray-500">
                   Borrowed
+                </p>
+              </div>
+
+              {/* Unavailable */}
+              <div className="rounded-xl border border-gray-200 bg-gray-100 p-4">
+                <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-lg bg-gray-500 text-white">
+                  <AlertCircle size={18} />
+                </div>
+
+                <p className="text-2xl font-extrabold text-gray-600">
+                  {unavailableCopies}
+                </p>
+
+                <p className="mt-1 text-xs font-semibold text-gray-500">
+                  Unavailable
                 </p>
               </div>
             </div>
@@ -450,6 +490,11 @@ const BookDetails = () => {
               <span className="h-2 w-2 rounded-full bg-[#D62828]" />
               {borrowedCopies} Borrowed
             </span>
+
+            <span className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-gray-100 px-3 py-2 text-xs font-bold text-gray-600">
+              <span className="h-2 w-2 rounded-full bg-gray-500" />
+              {unavailableCopies} Unavailable
+            </span>
           </div>
         </div>
 
@@ -463,6 +508,11 @@ const BookDetails = () => {
           <span className="flex items-center gap-2 text-red-700">
             <span className="h-2.5 w-2.5 rounded-full bg-red-500" />
             Borrowed
+          </span>
+
+          <span className="flex items-center gap-2 text-gray-600">
+            <span className="h-2.5 w-2.5 rounded-full bg-gray-500" />
+            Unavailable
           </span>
         </div>
 
