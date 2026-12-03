@@ -1,13 +1,14 @@
 model BorrowTransaction {
-  id         String       @id @default(uuid()) @db.Uuid
-  profileId  String       @db.Uuid
-  bookCopyId String       @db.Uuid
-  borrowedAt DateTime     @default(now())
-  dueDate    DateTime
-  returnedAt DateTime?
-  status     BorrowStatus @default(BORROWED)
-  createdAt  DateTime     @default(now())
-  updatedAt  DateTime     @updatedAt
+  id                String           @id @default(uuid()) @db.Uuid
+  profileId         String           @db.Uuid
+  bookCopyId        String           @db.Uuid
+  borrowedAt        DateTime         @default(now())
+  dueDate           DateTime
+  returnedAt        DateTime?
+  status            BorrowStatus     @default(BORROWED)
+  returnedCondition ConditionStatus? @map("returned_condition")
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
 
   profile  Profile  @relation(fields: [profileId], references: [id], onDelete: Restrict)
   bookCopy BookCopy @relation(fields: [bookCopyId], references: [id], onDelete: Restrict)

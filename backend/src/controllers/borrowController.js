@@ -170,13 +170,26 @@ export const borrowBook = async (req, res) => {
 
 // ================= RETURN BOOK =================
 
+
 export const returnBook = async (req, res) => {
   try {
-    const { bookCopyId } = req.body;
+    const { bookCopyId, returnedCondition } = req.body;
 
     if (!bookCopyId) {
       return res.status(400).json({
         message: "Book copy ID is required.",
+      });
+    }
+
+    if (!returnedCondition) {
+      return res.status(400).json({
+        message: "Book condition is required.",
+      });
+    }
+
+    if (!["GOOD", "DAMAGED"].includes(returnedCondition)) {
+      return res.status(400).json({
+        message: "Invalid returned book condition. Select GOOD or DAMAGED.",
       });
     }
 
@@ -219,7 +232,9 @@ export const returnBook = async (req, res) => {
 
       const overdueDays = Math.max(
         0,
-        Math.round((returnDay - dueDay) / (1000 * 60 * 60 * 24))
+        Math.round(
+          (returnDay - dueDay) / (1000 * 60 * 60 * 24)
+        )
       );
 
       const fineAmount = overdueDays * FINE_PER_DAY;
@@ -237,7 +252,6 @@ export const returnBook = async (req, res) => {
           },
         });
 
-        // Add the fine to the member's outstanding balance.
         await tx.profile.update({
           where: {
             id: activeTransaction.profileId,
@@ -258,6 +272,7 @@ export const returnBook = async (req, res) => {
         },
         data: {
           returnedAt,
+          returnedCondition,
           status: "RETURNED",
         },
         include: {
@@ -275,11 +290,13 @@ export const returnBook = async (req, res) => {
           id: bookCopyId,
         },
         data: {
-          available: copy.status === "GOOD",
+          status: returnedCondition,
+          available: returnedCondition === "GOOD",
         },
       });
 
-      // Get the updated outstanding balance.
+      // ================= GET UPDATED BALANCE =================
+
       const profile = await tx.profile.findUnique({
         where: {
           id: activeTransaction.profileId,
@@ -299,7 +316,10 @@ export const returnBook = async (req, res) => {
     });
 
     return res.status(200).json({
-      message: "Book returned successfully.",
+      message:
+        returnedCondition === "DAMAGED"
+          ? "Book returned and marked as damaged."
+          : "Book returned successfully.",
       transaction: result.transaction,
       fine: result.fine,
       overdueDays: result.overdueDays,

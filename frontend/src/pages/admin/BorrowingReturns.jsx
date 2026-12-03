@@ -222,6 +222,7 @@ export default function BorrowingReturns() {
   const [returnTransaction, setReturnTransaction] = useState(null)
   const [confirmReturn, setConfirmReturn] = useState(false)
   const [submittingReturn, setSubmittingReturn] = useState(false)
+  const [returnedCondition, setReturnedCondition] = useState('')
 
   // General
   const [loadingBorrowers, setLoadingBorrowers] = useState(false)
@@ -477,6 +478,7 @@ export default function BorrowingReturns() {
       setReturnCopy(copy)
       setReturnTransaction(copy.activeTransaction)
       setReturnIdentification('MANUAL')
+      setReturnedCondition('')
       setConfirmReturn(false)
     }
 
@@ -554,6 +556,7 @@ export default function BorrowingReturns() {
       if (type !== 'COPY_BORROWED') {
         setReturnCopy(null)
         setReturnTransaction(null)
+        setReturnedCondition('')
         setError('This book is not currently borrowed.')
         return
       }
@@ -561,6 +564,7 @@ export default function BorrowingReturns() {
       setReturnCopy(copy)
       setReturnIdentification('RFID')
       setReturnTransaction(null)
+      setReturnedCondition('')
       setConfirmReturn(false)
 
       try {
@@ -625,6 +629,7 @@ export default function BorrowingReturns() {
     setReturnCopy(null)
     setReturnIdentification('')
     setReturnTransaction(null)
+    setReturnedCondition('')
     setConfirmReturn(false)
 
     setScanning(true)
@@ -653,6 +658,7 @@ export default function BorrowingReturns() {
     setReturnCopy(null)
     setReturnIdentification('')
     setReturnTransaction(null)
+    setReturnedCondition('')
     setConfirmReturn(false)
 
     setManualSearchOpen(false)
@@ -745,6 +751,11 @@ export default function BorrowingReturns() {
       return
     }
 
+    if (!returnedCondition) {
+      setError('Please evaluate and select the book condition.')
+      return
+    }
+
     setSubmittingReturn(true)
     setError('')
     setSuccess('')
@@ -754,16 +765,20 @@ export default function BorrowingReturns() {
         method: 'POST',
         body: JSON.stringify({
           bookCopyId: returnCopy.id,
+          returnedCondition,
         }),
       })
 
       setSuccess(
-        `${getBookTitle(returnCopy)} has been successfully returned.`
+        returnedCondition === 'DAMAGED'
+          ? `${getBookTitle(returnCopy)} was returned and marked as DAMAGED. The librarian must handle the replacement procedure separately.`
+          : `${getBookTitle(returnCopy)} has been successfully returned in GOOD condition.`
       )
 
       setReturnCopy(null)
       setReturnIdentification('')
       setReturnTransaction(null)
+      setReturnedCondition('')
       setConfirmReturn(false)
     } catch (err) {
       setError(err.message)
@@ -1659,6 +1674,7 @@ export default function BorrowingReturns() {
                             setReturnCopy(null)
                             setReturnIdentification('')
                             setReturnTransaction(null)
+                            setReturnedCondition('')
                             setConfirmReturn(false)
                           }}
                           className="text-gray-400 hover:text-red-600"
@@ -1745,10 +1761,96 @@ export default function BorrowingReturns() {
                             </h3>
 
                             <p className="text-sm text-gray-600 mt-1">
-                              Are you sure you want to return this book? This will close its active borrowing transaction.
+                              Inspect the physical book and select its condition before completing the return.
                             </p>
                           </div>
                         </div>
+
+                        {/* BOOK CONDITION EVALUATION */}
+
+                        <div className="bg-white border border-gray-200 rounded-lg p-4 space-y-3">
+                          <div>
+                            <h4 className="text-sm font-bold text-gray-800">
+                              Evaluate Book Condition
+                            </h4>
+
+                            <p className="text-xs text-gray-500 mt-1">
+                              Inspect the physical book before completing the return.
+                            </p>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <button
+                              type="button"
+                              onClick={() => setReturnedCondition('GOOD')}
+                              disabled={submittingReturn}
+                              className={`p-4 rounded-lg border-2 text-left transition ${
+                                returnedCondition === 'GOOD'
+                                  ? 'border-green-500 bg-green-50'
+                                  : 'border-gray-200 hover:border-green-300'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2">
+                                <CheckCircle2 size={20} className="text-green-600" />
+                                <span className="font-bold text-gray-800">
+                                  Good Condition
+                                </span>
+                              </div>
+
+                              <p className="text-xs text-gray-500 mt-2">
+                                Book is returned without damage and is suitable for borrowing again.
+                              </p>
+
+                              {returnedCondition === 'GOOD' && (
+                                <p className="text-xs font-bold text-green-700 mt-3">
+                                  Selected
+                                </p>
+                              )}
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => setReturnedCondition('DAMAGED')}
+                              disabled={submittingReturn}
+                              className={`p-4 rounded-lg border-2 text-left transition ${
+                                returnedCondition === 'DAMAGED'
+                                  ? 'border-red-500 bg-red-50'
+                                  : 'border-gray-200 hover:border-red-300'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2">
+                                <AlertCircle size={20} className="text-red-600" />
+                                <span className="font-bold text-gray-800">
+                                  Damaged
+                                </span>
+                              </div>
+
+                              <p className="text-xs text-gray-500 mt-2">
+                                Book has physical damage and must not be made available for borrowing.
+                              </p>
+
+                              {returnedCondition === 'DAMAGED' && (
+                                <p className="text-xs font-bold text-red-700 mt-3">
+                                  Selected
+                                </p>
+                              )}
+                            </button>
+                          </div>
+
+                          {returnedCondition === 'DAMAGED' && (
+                            <StatusMessage type="warning">
+                              This copy will be marked as DAMAGED and unavailable for future borrowing. The librarian must handle the book replacement procedure separately.
+                            </StatusMessage>
+                          )}
+
+                          {!returnedCondition && (
+                            <StatusMessage type="warning">
+                              Select the book's condition before confirming the return.
+                            </StatusMessage>
+                          )}
+                        </div>
+
+                        {/* CONFIRMATION BUTTONS */}
 
                         <div className="flex flex-col sm:flex-row gap-3">
                           <button
@@ -1763,8 +1865,8 @@ export default function BorrowingReturns() {
                           <button
                             type="button"
                             onClick={handleReturn}
-                            disabled={submittingReturn}
-                            className="flex-1 py-3 rounded-lg bg-[#D62828] hover:bg-[#B71C1C] text-white font-semibold transition flex items-center justify-center gap-2 disabled:opacity-50"
+                            disabled={submittingReturn || !returnedCondition}
+                            className="flex-1 py-3 rounded-lg bg-[#D62828] hover:bg-[#B71C1C] text-white font-semibold transition flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                           >
                             {submittingReturn ? (
                               <Loader2 size={18} className="animate-spin" />
@@ -1774,7 +1876,11 @@ export default function BorrowingReturns() {
 
                             {submittingReturn
                               ? 'Processing Return...'
-                              : 'Confirm Return'}
+                              : returnedCondition === 'DAMAGED'
+                                ? 'Confirm Return (Damaged)'
+                                : returnedCondition === 'GOOD'
+                                  ? 'Confirm Return (Good)'
+                                  : 'Select Book Condition'}
                           </button>
                         </div>
                       </div>
@@ -1823,7 +1929,7 @@ export default function BorrowingReturns() {
             <p className="text-xs text-gray-500 mt-1">
               {isBorrow
                 ? 'Students may borrow up to 3 active books and cannot borrow while they have overdue books. Teachers have no active-book limit. Book copies can be identified through RFID scanning or manual selection.'
-                : 'Returns require an active borrowing transaction and librarian confirmation. For manually selected copies, the librarian must physically verify the book before completing the return.'}
+                : 'Returns require an active borrowing transaction and librarian confirmation. The librarian must evaluate the returned book as GOOD or DAMAGED. Damaged copies remain unavailable for borrowing.'}
             </p>
           </div>
         </div>
