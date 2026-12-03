@@ -9,18 +9,46 @@ import {
   UserRound,
   Users,
   X,
+  Wifi,
+  WifiOff,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { socket } from '../lib/socket'
 import { useAuth } from '../auth/AuthProvider'
 
 export default function MainLayout({ mode = 'dashboard' }) {
   const { user, role } = useAuth()
   const navigate = useNavigate()
+
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [rfidConnected, setRfidConnected] = useState(null)
 
   const isProfileMode = mode === 'profile'
   const dashboardPath = role === 'ADMIN' ? '/admin' : '/'
+
+  useEffect(() => {
+    const handleRFIDStatus = (status) => {
+      setRfidConnected(status.connected)
+    }
+
+    const requestRFIDStatus = () => {
+      socket.emit('get-rfid-status')
+    }
+
+    socket.on('rfid-status', handleRFIDStatus)
+    socket.on('connect', requestRFIDStatus)
+
+    // Request the current reader status if the socket is already connected.
+    if (socket.connected) {
+      requestRFIDStatus()
+    }
+
+    return () => {
+      socket.off('rfid-status', handleRFIDStatus)
+      socket.off('connect', requestRFIDStatus)
+    }
+  }, [])
 
   const links = [
     {
@@ -129,14 +157,51 @@ export default function MainLayout({ mode = 'dashboard' }) {
             {/* RFID information */}
             <div className="mt-8 rounded-xl border border-white/15 border-l-4 border-l-[var(--color-secondary)] bg-white/5 p-4">
               <div className="flex items-center gap-2 text-white">
-                <Radio size={18} className="text-red-400" />
+                <Radio size={18} className="text-white/80" />
+
                 <span className="text-sm font-semibold">
                   RFID system
                 </span>
               </div>
 
-              <p className="mt-2 text-xs leading-5 text-white/65">
-                Hardware integration will be connected through your API.
+              <div className="mt-3 flex items-center gap-2">
+                {rfidConnected === true ? (
+                  <Wifi size={16} className="text-green-400" />
+                ) : rfidConnected === false ? (
+                  <WifiOff size={16} className="text-red-400" />
+                ) : (
+                  <Radio size={16} className="text-yellow-300 animate-pulse" />
+                )}
+
+                <span className={`text-xs font-medium ${
+                  rfidConnected === true
+                    ? 'text-green-400'
+                    : rfidConnected === false
+                      ? 'text-red-400'
+                      : 'text-yellow-300'
+                }`}>
+                  {rfidConnected === true
+                    ? 'Reader Connected'
+                    : rfidConnected === false
+                      ? 'Reader Disconnected'
+                      : 'Checking reader...'}
+                </span>
+
+                <span className={`ml-auto h-2 w-2 rounded-full ${
+                  rfidConnected === true
+                    ? 'bg-green-400'
+                    : rfidConnected === false
+                      ? 'bg-red-400'
+                      : 'bg-yellow-300 animate-pulse'
+                }`} />
+              </div>
+
+              <p className="mt-2 text-xs leading-5 text-white/55">
+                {rfidConnected === true
+                  ? 'RFID reader is ready to scan book tags.'
+                  : rfidConnected === false
+                    ? 'Check the reader USB connection.'
+                    : 'Waiting for RFID reader status.'}
               </p>
             </div>
           </nav>
@@ -149,6 +214,7 @@ export default function MainLayout({ mode = 'dashboard' }) {
               <p className="text-sm font-semibold">
                 Profile required
               </p>
+
               <p className="mt-2 text-xs leading-5 text-white/75">
                 Complete your profile to request access to the library.
               </p>
@@ -167,6 +233,7 @@ export default function MainLayout({ mode = 'dashboard' }) {
               <p className="truncate text-sm font-medium">
                 {user?.email ?? 'Library user'}
               </p>
+
               <p className="text-xs text-white/60">
                 {isProfileMode ? 'Profile setup' : 'Signed in'}
               </p>
@@ -187,28 +254,29 @@ export default function MainLayout({ mode = 'dashboard' }) {
       {/* Main content */}
       <div className="min-w-0 flex-1">
 
-        {/* Red Header */}
+        {/* Header */}
         <header className="sticky top-0 z-20 flex h-20 items-center justify-between border-b-4 border-b-[var(--color-secondary)] bg-[var(--color-primary)] px-5 text-white shadow-md md:px-8">
 
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            aria-label="Open navigation"
-            onClick={() => setMobileOpen(true)}
-            className="rounded-lg p-2 text-white transition-colors hover:bg-white/15 md:hidden"
-          >
-            <Menu size={22} />
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              aria-label="Open navigation"
+              onClick={() => setMobileOpen(true)}
+              className="rounded-lg p-2 text-white transition-colors hover:bg-white/15 md:hidden"
+            >
+              <Menu size={22} />
+            </button>
 
-          <div>
-            <p className="text-sm font-bold tracking-wide text-white">
-              School Library
-            </p>
-            <p className="hidden text-xs text-white/75 sm:block">
-              Library management system
-            </p>
+            <div>
+              <p className="text-sm font-bold tracking-wide text-white">
+                School Library
+              </p>
+
+              <p className="hidden text-xs text-white/75 sm:block">
+                Library management system
+              </p>
+            </div>
           </div>
-        </div>
 
           {/* Portal Status */}
           <div className="flex items-center gap-2 rounded-full border border-white/25 bg-white/15 px-3 py-2 text-sm font-semibold text-white backdrop-blur-sm">
@@ -217,6 +285,7 @@ export default function MainLayout({ mode = 'dashboard' }) {
                 isProfileMode ? 'bg-yellow-300' : 'bg-green-300'
               }`}
             />
+
             {isProfileMode ? 'Profile setup' : 'Library portal'}
           </div>
         </header>

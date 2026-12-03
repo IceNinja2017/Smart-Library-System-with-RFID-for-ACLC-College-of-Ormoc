@@ -110,10 +110,6 @@ export default function AdminLayout() {
       <main className="mx-auto w-full max-w-[1600px] p-4 sm:p-6 lg:p-8">
         <Outlet />
       </main>
-
-      <footer className="border-t border-[var(--color-border)] px-4 py-5 text-center text-xs text-[var(--color-text-muted)]">
-        BookSmart · School Library Management System
-      </footer>
     </div>
   )
 }

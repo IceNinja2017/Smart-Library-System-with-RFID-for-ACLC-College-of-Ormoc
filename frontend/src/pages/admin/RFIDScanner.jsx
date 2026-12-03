@@ -15,14 +15,15 @@ import {
 } from 'lucide-react'
 
 function RFIDScanner() {
-  const [connected, setConnected] = useState(socket.connected)
+  const [rfidConnected, setRfidConnected] = useState(null)
   const [scanning, setScanning] = useState(false)
   const [lastScan, setLastScan] = useState(null)
   const [scanHistory, setScanHistory] = useState([])
 
   useEffect(() => {
-    const handleConnect = () => setConnected(true)
-    const handleDisconnect = () => setConnected(false)
+    const handleRFIDStatus = (status) => {
+      setRfidConnected(status.connected)
+    }
 
     const handleRFIDResult = (result) => {
       if (result.ignored) return
@@ -40,14 +41,26 @@ function RFIDScanner() {
       ])
     }
 
-    socket.on('connect', handleConnect)
-    socket.on('disconnect', handleDisconnect)
+    const requestRFIDStatus = () => {
+      socket.emit('get-rfid-status')
+    }
+
+    // Register listeners first.
+    socket.on('rfid-status', handleRFIDStatus)
     socket.on('rfid-result', handleRFIDResult)
 
+    // If Socket.IO is already connected, request status immediately.
+    if (socket.connected) {
+      requestRFIDStatus()
+    } else {
+      // Otherwise, request status once connected.
+      socket.once('connect', requestRFIDStatus)
+    }
+
     return () => {
-      socket.off('connect', handleConnect)
-      socket.off('disconnect', handleDisconnect)
+      socket.off('rfid-status', handleRFIDStatus)
       socket.off('rfid-result', handleRFIDResult)
+      socket.off('connect', requestRFIDStatus)
     }
   }, [])
 
@@ -107,26 +120,27 @@ function RFIDScanner() {
   return (
     <div className="space-y-6">
 
-      {/* Header */}
+      {/* HEADER */}
       <div>
         <h1 className="text-2xl font-bold text-gray-900">
           RFID Scanner Test
         </h1>
+
         <p className="text-sm text-gray-500 mt-1">
           Test the connection between your RFID reader and Smart Library.
         </p>
       </div>
 
-      {/* Connection Status */}
+      {/* RFID READER CONNECTION STATUS */}
       <div className="bg-white border border-gray-200 rounded-xl p-5">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className={`p-3 rounded-xl ${
-              connected
+              rfidConnected === true
                 ? 'bg-green-50 text-green-600'
                 : 'bg-red-50 text-red-600'
             }`}>
-              {connected
+              {rfidConnected === true
                 ? <Wifi size={24} />
                 : <WifiOff size={24} />
               }
@@ -134,34 +148,47 @@ function RFIDScanner() {
 
             <div>
               <p className="font-semibold text-gray-900">
-                Backend Connection
+                RFID Reader Connection
               </p>
+
               <p className={`text-sm ${
-                connected ? 'text-green-600' : 'text-red-600'
+                rfidConnected === true
+                  ? 'text-green-600'
+                  : rfidConnected === false
+                    ? 'text-red-600'
+                    : 'text-gray-500'
               }`}>
-                {connected ? 'Connected' : 'Disconnected'}
+                {rfidConnected === true
+                  ? 'Connected'
+                  : rfidConnected === false
+                    ? 'Disconnected'
+                    : 'Checking connection...'}
               </p>
             </div>
           </div>
 
           <span className={`w-3 h-3 rounded-full ${
-            connected ? 'bg-green-500' : 'bg-red-500'
+            rfidConnected === true
+              ? 'bg-green-500'
+              : rfidConnected === false
+                ? 'bg-red-500'
+                : 'bg-gray-400 animate-pulse'
           }`} />
         </div>
 
-        {!connected && (
+        {rfidConnected === false && (
           <p className="text-xs text-gray-500 mt-4">
-            Waiting for Socket.IO connection. Check whether your backend server is running.
+            RFID reader is disconnected. Check the reader's USB connection.
           </p>
         )}
       </div>
 
-      {/* Scanner Area */}
+      {/* SCANNER AREA */}
       <div className="bg-white border border-gray-200 rounded-xl p-8">
         <div className="flex flex-col items-center text-center">
 
           <div className={`w-24 h-24 rounded-full flex items-center justify-center ${
-            connected
+            rfidConnected === true
               ? 'bg-blue-50 text-blue-600'
               : 'bg-gray-100 text-gray-400'
           }`}>
@@ -169,31 +196,37 @@ function RFIDScanner() {
           </div>
 
           <h2 className="text-lg font-semibold text-gray-900 mt-5">
-            {connected ? 'RFID Reader Ready' : 'Waiting for Connection'}
+            {rfidConnected === true
+              ? 'RFID Reader Ready'
+              : 'Waiting for RFID Reader'}
           </h2>
 
           <p className="text-sm text-gray-500 mt-2 max-w-md">
-            {connected
+            {rfidConnected === true
               ? 'Place a registered book on the RFID reader to test the scan.'
-              : 'Connect your RFID reader and wait for the backend to establish a connection.'
-            }
+              : 'Connect your RFID reader and wait for it to become available.'}
           </p>
 
           <div className={`mt-5 flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium ${
-            connected
+            rfidConnected === true
               ? 'bg-green-50 text-green-700'
               : 'bg-gray-100 text-gray-500'
           }`}>
             <span className={`w-2 h-2 rounded-full ${
-              connected ? 'bg-green-500 animate-pulse' : 'bg-gray-400'
+              rfidConnected === true
+                ? 'bg-green-500 animate-pulse'
+                : 'bg-gray-400'
             }`} />
-            {connected ? 'Listening for RFID scans' : 'Not connected'}
+
+            {rfidConnected === true
+              ? 'Listening for RFID scans'
+              : 'Reader not connected'}
           </div>
 
         </div>
       </div>
 
-      {/* Last Scan Result */}
+      {/* LAST SCAN RESULT */}
       <div className="bg-white border border-gray-200 rounded-xl p-5">
         <div className="flex items-center justify-between mb-5">
           <h2 className="font-semibold text-gray-900">
@@ -212,9 +245,11 @@ function RFIDScanner() {
         {!lastScan ? (
           <div className="py-10 flex flex-col items-center text-center text-gray-400">
             <ScanLine size={36} className="mb-3" />
+
             <p className="text-sm font-medium">
               No RFID scans yet
             </p>
+
             <p className="text-xs mt-1">
               Scanned book information will appear here.
             </p>
@@ -231,6 +266,7 @@ function RFIDScanner() {
 
               <div className="bg-gray-50 rounded-lg p-4">
                 <p className="text-xs text-gray-500">RFID UID</p>
+
                 <p className="font-mono font-semibold text-gray-900 mt-1 break-all">
                   {lastScan.uid || lastScan.copy?.rfidTag || 'N/A'}
                 </p>
@@ -238,6 +274,7 @@ function RFIDScanner() {
 
               <div className="bg-gray-50 rounded-lg p-4">
                 <p className="text-xs text-gray-500">Book Copy ID</p>
+
                 <p className="font-mono text-sm text-gray-900 mt-1 break-all">
                   {lastScan.copy?.id || 'Not registered'}
                 </p>
@@ -256,6 +293,7 @@ function RFIDScanner() {
                     <p className="font-semibold text-gray-900">
                       {lastScan.copy.book?.title || 'Untitled Book'}
                     </p>
+
                     <p className="text-xs text-gray-500">
                       Physical Book Copy
                     </p>
@@ -265,6 +303,7 @@ function RFIDScanner() {
                 <div className="grid grid-cols-2 gap-4 mt-5 text-sm">
                   <div>
                     <p className="text-gray-500 text-xs">Condition</p>
+
                     <p className="font-medium mt-1">
                       {lastScan.copy.status}
                     </p>
@@ -272,6 +311,7 @@ function RFIDScanner() {
 
                   <div>
                     <p className="text-gray-500 text-xs">Availability</p>
+
                     <p className="font-medium mt-1">
                       {lastScan.copy.available ? 'Available' : 'Unavailable'}
                     </p>
@@ -304,7 +344,7 @@ function RFIDScanner() {
         )}
       </div>
 
-      {/* Scan History */}
+      {/* SCAN HISTORY */}
       <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
         <div className="p-5 border-b border-gray-200 flex items-center justify-between">
           <h2 className="font-semibold text-gray-900">

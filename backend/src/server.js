@@ -53,10 +53,17 @@ const io = initSocket(server);
 
 let rfidReaderConnected = false;
 
-// Send the current reader status to newly connected clients.
 io.on("connection", (socket) => {
+  // Send the current physical RFID reader status.
   socket.emit("rfid-status", {
     connected: rfidReaderConnected,
+  });
+
+  // Allow the frontend to request the current status again.
+  socket.on("get-rfid-status", () => {
+    socket.emit("rfid-status", {
+      connected: rfidReaderConnected,
+    });
   });
 });
 

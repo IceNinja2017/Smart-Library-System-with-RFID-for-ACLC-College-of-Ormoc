@@ -273,6 +273,7 @@ export const getApprovedMembers = async (req, res) => {
         usn: true,
         contactNumber: true,
         role: true,
+        approvalStatus: true,
         createdAt: true,
       },
       orderBy: {
