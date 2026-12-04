@@ -62,8 +62,8 @@ export default function MainLayout({ mode = 'dashboard' }) {
       icon: BookOpen,
     },
     {
-      to: '/my-loans',
-      label: 'My loans',
+      to: '/history',
+      label: 'Borrow History',
       icon: UserRound,
     },
   ]

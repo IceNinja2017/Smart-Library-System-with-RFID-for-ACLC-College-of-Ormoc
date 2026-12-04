@@ -565,3 +565,70 @@ export const getDashboardSummary = async (req, res) => {
     })
   }
 }
+
+
+export const getAllTransactions = async (req, res) => {
+  try {
+    const now = new Date();
+
+    const transactions = await prisma.borrowTransaction.findMany({
+      orderBy: {
+        borrowedAt: "desc",
+      },
+      include: {
+        profile: {
+          select: {
+            id: true,
+            fullName: true,
+            usn: true,
+            role: true,
+          },
+        },
+        bookCopy: {
+          select: {
+            id: true,
+            rfidTag: true,
+            status: true,
+            book: {
+              select: {
+                id: true,
+                title: true,
+                author: true,
+                isbn: true,
+              },
+            },
+          },
+        },
+        fines: true,
+      },
+    });
+
+    const formattedTransactions = transactions.map((transaction) => {
+      const isOverdue =
+        !transaction.returnedAt &&
+        transaction.dueDate < now;
+
+      return {
+        ...transaction,
+        isOverdue,
+        displayStatus: transaction.returnedAt
+          ? "RETURNED"
+          : isOverdue
+            ? "OVERDUE"
+            : "BORROWED",
+      };
+    });
+
+    return res.status(200).json({
+      message: "Transactions retrieved successfully.",
+      total: formattedTransactions.length,
+      transactions: formattedTransactions,
+    });
+  } catch (error) {
+    console.error("Get all transactions error:", error);
+
+    return res.status(500).json({
+      message: "Failed to retrieve transactions.",
+    });
+  }
+};

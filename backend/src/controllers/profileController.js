@@ -454,3 +454,72 @@ export const clearMemberFines = async (req, res) => {
     })
   }
 }
+
+
+export const getMyTransactionHistory = async (req, res) => {
+  try {
+    const profile = await prisma.profile.findUnique({
+      where: {
+        id: req.user.id,
+      },
+      select: {
+        id: true,
+        fullName: true,
+        usn: true,
+        role: true,
+        outstandingBalance: true,
+
+        borrowTransactions: {
+          orderBy: {
+            borrowedAt: "desc",
+          },
+          include: {
+            bookCopy: {
+              include: {
+                book: {
+                  select: {
+                    id: true,
+                    title: true,
+                    author: true,
+                    isbn: true,
+                  },
+                },
+              },
+            },
+            fines: true,
+          },
+        },
+
+        fines: {
+          orderBy: {
+            createdAt: "desc",
+          },
+        },
+      },
+    });
+
+    if (!profile) {
+      return res.status(404).json({
+        message: "Profile not found.",
+      });
+    }
+
+    return res.status(200).json({
+      member: {
+        id: profile.id,
+        fullName: profile.fullName,
+        usn: profile.usn,
+        role: profile.role,
+        outstandingBalance: profile.outstandingBalance,
+      },
+      transactions: profile.borrowTransactions,
+      fines: profile.fines,
+    });
+  } catch (error) {
+    console.error("Get my transaction history error:", error);
+
+    return res.status(500).json({
+      message: "Failed to retrieve your borrowing history.",
+    });
+  }
+};

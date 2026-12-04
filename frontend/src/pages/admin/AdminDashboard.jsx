@@ -255,7 +255,7 @@ export default function AdminDashboard() {
                 </p>
               </div>
             ) : (
-              recentActivity.map((item) => (
+              recentActivity.slice(0, 3).map((item) => (
                 <div
                   key={item.id}
                   className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"

@@ -17,6 +17,7 @@ import BooksInventory from './pages/admin/BooksInventory'
 import Members from './pages/admin/Members'
 import BorrowingReturns from './pages/admin/BorrowingReturns'
 import RFIDScanner from './pages/admin/RFIDScanner'
+import Transactions from './pages/admin/Transactions'
 
 // General pages
 import Dashboard from './pages/Dashboard'
@@ -30,6 +31,7 @@ import NotFound from './pages/NotFound'
 import VerifyEmail from './pages/VerifyEmail'
 import Unauthorized from './pages/Unauthorized'
 import BookDetails from './pages/BookDetails'
+import BorrowHistory from './pages/BorrowHistory'
 
 // Route guards
 import ProtectedRoute from './routes/ProtectedRoute'
@@ -106,6 +108,7 @@ function AppRoutes() {
 
         <Route path="books" element={<Books />} />
         <Route path="books/:bookId" element={<BookDetails />} />
+        <Route path="history" element={<BorrowHistory />} />
 
         {/* Admin section nested inside MainLayout */}
         <Route
@@ -120,8 +123,10 @@ function AppRoutes() {
           <Route path="approvals" element={<AccountApprovals />} />
           <Route path="books" element={<BooksInventory />} />
           <Route path="members" element={<Members />} />
-          <Route path="transactions" element={<BorrowingReturns />} />
+          <Route path="/admin/borrowingreturns" element={<BorrowingReturns />} />
           <Route path="rfid" element={<RFIDScanner />} />
+          <Route path="/admin/transactions" element={<Transactions />} />
+
         </Route>
       </Route>
 

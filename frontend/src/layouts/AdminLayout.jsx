@@ -37,7 +37,7 @@ const navigation = [
   },
   {
     label: 'Borrowing & Returns',
-    path: '/admin/transactions',
+    path: '/admin/borrowingreturns',
     icon: ArrowLeftRight,
     end: false,
   },
