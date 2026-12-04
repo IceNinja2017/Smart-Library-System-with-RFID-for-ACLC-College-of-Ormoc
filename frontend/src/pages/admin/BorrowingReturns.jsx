@@ -22,10 +22,8 @@ import {
   ArrowLeft,
 } from 'lucide-react'
 
-import { supabase } from '../../lib/supabase'
 import { socket } from '../../lib/socket'
-
-const API_URL = import.meta.env.VITE_API_URL
+import { apiRequest } from '../../lib/apiRequest'
 
 const COLORS = {
   blue: '#1746A2',
@@ -58,50 +56,6 @@ const formatDate = (value) => {
   })
 }
 
-async function apiRequest(endpoint, options = {}) {
-  if (!API_URL) {
-    throw new Error('VITE_API_URL is not configured.')
-  }
-
-  const {
-    data: { session },
-    error: sessionError,
-  } = await supabase.auth.getSession()
-
-  if (sessionError) {
-    throw new Error(sessionError.message)
-  }
-
-  const response = await fetch(`${API_URL}${endpoint}`, {
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(session?.access_token
-        ? { Authorization: `Bearer ${session.access_token}` }
-        : {}),
-      ...options.headers,
-    },
-  })
-
-  const responseText = await response.text()
-
-  let data = {}
-
-  try {
-    data = responseText ? JSON.parse(responseText) : {}
-  } catch {
-    data = { message: responseText }
-  }
-
-  if (!response.ok) {
-    throw new Error(
-      data.message || data.error || 'Something went wrong.'
-    )
-  }
-
-  return data
-}
-
 function getList(data) {
   if (Array.isArray(data)) return data
   if (Array.isArray(data?.profiles)) return data.profiles
@@ -131,7 +85,7 @@ function getBookAuthor(copy) {
 }
 
 function getTransactions(profile) {
-  return profile?.borrowTransactions || []
+  return profile?.borrowTransactions || profile?.transactions || []
 }
 
 function getTransaction(data) {
@@ -216,6 +170,7 @@ export default function BorrowingReturns() {
   const [selectedBorrower, setSelectedBorrower] = useState(null)
   const [teacherDueDate, setTeacherDueDate] = useState('')
   const [submittingBorrow, setSubmittingBorrow] = useState(false)
+  const [loadingBorrowerTransactions, setLoadingBorrowerTransactions] = useState(false)
 
   // Returning
   const [returnCopy, setReturnCopy] = useState(null)
@@ -328,6 +283,35 @@ export default function BorrowingReturns() {
   }, [fetchBorrowers])
 
   // -----------------------------------------
+  // LOAD SELECTED BORROWER TRANSACTIONS
+  // -----------------------------------------
+
+  const fetchBorrowerTransactions = async (profile) => {
+    setLoadingBorrowerTransactions(true)
+    setSelectedBorrower(null)
+    setError('')
+
+    try {
+      const data = await apiRequest(
+        `/profiles/${profile.id}/transactions`
+      )
+
+      setSelectedBorrower({
+        ...profile,
+        borrowTransactions: Array.isArray(data?.transactions)
+          ? data.transactions
+          : [],
+      })
+    } catch (err) {
+      setError(
+        `Could not load borrowing history: ${err.message}`
+      )
+    } finally {
+      setLoadingBorrowerTransactions(false)
+    }
+  }
+
+  // -----------------------------------------
   // MANUAL BOOK SEARCH
   // -----------------------------------------
 
@@ -403,7 +387,6 @@ export default function BorrowingReturns() {
         : []
 
       if (isBorrow) {
-        // Only available copies can be borrowed.
         const availableCopies = copies.filter(
           (copy) =>
             copy.available === true &&
@@ -418,8 +401,6 @@ export default function BorrowingReturns() {
           }))
         )
       } else {
-        // Only copies marked unavailable are potential active
-        // borrowed copies. Verify each using its active transaction.
         const borrowedCopies = copies.filter(
           (copy) =>
             copy.available === false &&
@@ -451,9 +432,7 @@ export default function BorrowingReturns() {
           })
         )
 
-        setManualCopies(
-          verifiedCopies.filter(Boolean)
-        )
+        setManualCopies(verifiedCopies.filter(Boolean))
       }
     } catch (err) {
       setManualSearchError(err.message)
@@ -654,6 +633,7 @@ export default function BorrowingReturns() {
     setSelectedBorrower(null)
     setBorrowerSearch('')
     setTeacherDueDate('')
+    setLoadingBorrowerTransactions(false)
 
     setReturnCopy(null)
     setReturnIdentification('')
@@ -1380,7 +1360,7 @@ export default function BorrowingReturns() {
                         setBorrowerSearch(e.target.value)
                         setSelectedBorrower(null)
                       }}
-                      disabled={!borrowCopy}
+                      disabled={!borrowCopy || loadingBorrowerTransactions}
                       placeholder="Search by name or USN..."
                       className="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-lg outline-none focus:ring-2 focus:ring-blue-100 focus:border-[#1746A2] disabled:bg-gray-100 disabled:cursor-not-allowed"
                     />
@@ -1399,7 +1379,15 @@ export default function BorrowingReturns() {
                     </div>
                   )}
 
+                  {loadingBorrowerTransactions && (
+                    <div className="flex items-center gap-2 text-sm text-gray-500 py-3">
+                      <Loader2 size={16} className="animate-spin" />
+                      Loading borrower's borrowing history...
+                    </div>
+                  )}
+
                   {!loadingBorrowers &&
+                    !loadingBorrowerTransactions &&
                     borrowCopy &&
                     !selectedBorrower &&
                     filteredBorrowers.length > 0 && (
@@ -1412,9 +1400,9 @@ export default function BorrowingReturns() {
                               type="button"
                               key={profile.id}
                               onClick={() => {
-                                setSelectedBorrower(profile)
                                 setBorrowerSearch('')
                                 setTeacherDueDate('')
+                                fetchBorrowerTransactions(profile)
                               }}
                               className="w-full flex items-center gap-3 p-3 text-left hover:bg-blue-50 transition"
                             >
@@ -1451,6 +1439,7 @@ export default function BorrowingReturns() {
                     )}
 
                   {!loadingBorrowers &&
+                    !loadingBorrowerTransactions &&
                     borrowCopy &&
                     borrowerSearch &&
                     filteredBorrowers.length === 0 && (
@@ -1609,7 +1598,8 @@ export default function BorrowingReturns() {
                     !selectedBorrower ||
                     !dueDate ||
                     cannotBorrow ||
-                    submittingBorrow
+                    submittingBorrow ||
+                    loadingBorrowerTransactions
                   }
                   className="w-full py-3 rounded-lg bg-[#1746A2] hover:bg-[#123780] text-white font-semibold transition flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                 >

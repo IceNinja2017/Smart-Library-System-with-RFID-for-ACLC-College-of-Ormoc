@@ -491,3 +491,77 @@ export const getReturnedBooks = async (req, res) => {
     });
   }
 };
+
+export const getDashboardSummary = async (req, res) => {
+  try {
+    const now = new Date()
+
+    const [currentlyBorrowed, overdueLoans, transactions] =
+      await Promise.all([
+        prisma.borrowTransaction.count({
+          where: {
+            returnedAt: null,
+          },
+        }),
+
+        prisma.borrowTransaction.count({
+          where: {
+            returnedAt: null,
+            dueDate: {
+              lt: now,
+            },
+          },
+        }),
+
+        prisma.borrowTransaction.findMany({
+          take: 8,
+          orderBy: {
+            updatedAt: 'desc',
+          },
+          select: {
+            id: true,
+            borrowedAt: true,
+            returnedAt: true,
+            dueDate: true,
+            profile: {
+              select: {
+                fullName: true,
+              },
+            },
+            bookCopy: {
+              select: {
+                book: {
+                  select: {
+                    title: true,
+                  },
+                },
+              },
+            },
+          },
+        }),
+      ])
+
+    const recentActivity = transactions.map((transaction) => ({
+      id: transaction.id,
+      member: transaction.profile.fullName,
+      book: transaction.bookCopy.book.title,
+      action: transaction.returnedAt
+        ? 'Returned a book'
+        : 'Borrowed a book',
+      status: transaction.returnedAt ? 'Returned' : 'Borrowed',
+      date: transaction.returnedAt || transaction.borrowedAt,
+    }))
+
+    return res.status(200).json({
+      currentlyBorrowed,
+      overdueLoans,
+      recentActivity,
+    })
+  } catch (error) {
+    console.error('Get dashboard summary error:', error)
+
+    return res.status(500).json({
+      message: 'Failed to load dashboard summary.',
+    })
+  }
+}

@@ -291,3 +291,166 @@ export const getApprovedMembers = async (req, res) => {
   }
 };
 
+export const getMemberTransactionHistory = async (req, res) => {
+  try {
+    const { profileId } = req.params;
+
+    const profile = await prisma.profile.findUnique({
+      where: {
+        id: profileId,
+      },
+      select: {
+        id: true,
+        fullName: true,
+        usn: true,
+        role: true,
+        outstandingBalance: true,
+
+        borrowTransactions: {
+          orderBy: {
+            borrowedAt: 'desc',
+          },
+          include: {
+            bookCopy: {
+              include: {
+                book: {
+                  select: {
+                    id: true,
+                    title: true,
+                    author: true,
+                    isbn: true,
+                  },
+                },
+              },
+            },
+            fines: true,
+          },
+        },
+
+        fines: true,
+      },
+    });
+
+    if (!profile) {
+      return res.status(404).json({
+        message: 'Member not found.',
+      });
+    }
+
+    return res.status(200).json({
+      member: {
+        id: profile.id,
+        fullName: profile.fullName,
+        usn: profile.usn,
+        role: profile.role,
+        outstandingBalance: profile.outstandingBalance,
+      },
+      transactions: profile.borrowTransactions,
+      fines: profile.fines,
+    });
+  } catch (error) {
+    console.error('Get member transaction history error:', error);
+
+    return res.status(500).json({
+      message: 'Failed to retrieve member transaction history.',
+    });
+  }
+};
+
+
+export const clearMemberFines = async (req, res) => {
+  try {
+    const { profileId } = req.params
+
+    const paymentDate = new Date()
+
+    const result = await prisma.$transaction(async (tx) => {
+      const profile = await tx.profile.findUnique({
+        where: { id: profileId },
+        select: {
+          id: true,
+          outstandingBalance: true,
+        },
+      })
+
+      if (!profile) {
+        throw new Error('MEMBER_NOT_FOUND')
+      }
+
+      const unpaidFines = await tx.fine.findMany({
+        where: {
+          profileId,
+          paid: false,
+        },
+        select: {
+          id: true,
+          amount: true,
+        },
+      })
+
+      if (unpaidFines.length === 0) {
+        return {
+          clearedCount: 0,
+          totalPaid: 0,
+          outstandingBalance: profile.outstandingBalance,
+        }
+      }
+
+      const totalPaid = unpaidFines.reduce(
+        (total, fine) => total + Number(fine.amount),
+        0,
+      )
+
+      await tx.fine.updateMany({
+        where: {
+          profileId,
+          paid: false,
+        },
+        data: {
+          paid: true,
+          paidAt: paymentDate,
+        },
+      })
+
+      const updatedProfile = await tx.profile.update({
+        where: { id: profileId },
+        data: {
+          outstandingBalance: {
+            decrement: totalPaid,
+          },
+        },
+        select: {
+          outstandingBalance: true,
+        },
+      })
+
+      return {
+        clearedCount: unpaidFines.length,
+        totalPaid,
+        outstandingBalance: updatedProfile.outstandingBalance,
+      }
+    }, {
+      isolationLevel: 'Serializable',
+    })
+
+    return res.status(200).json({
+      message: result.clearedCount
+        ? 'Cash payment recorded successfully.'
+        : 'This member has no unpaid fines.',
+      ...result,
+      paidAt: result.clearedCount ? paymentDate : null,
+    })
+  } catch (error) {
+    console.error('Clear member fines error:', error)
+
+    if (error.message === 'MEMBER_NOT_FOUND') {
+      return res.status(404).json({
+        message: 'Member not found.',
+      })
+    }
+
+    return res.status(500).json({
+      message: 'Failed to record fine payment.',
+    })
+  }
+}

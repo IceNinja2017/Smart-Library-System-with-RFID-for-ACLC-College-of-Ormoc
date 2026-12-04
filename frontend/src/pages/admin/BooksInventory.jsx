@@ -11,8 +11,7 @@ import InventoryPagination from '../../components/InventoryPagination'
 import BookModal from '../../components/BookModal'
 import CopiesModal from '../../components/CopiesModal'
 import CopyModal from '../../components/CopyModal'
-
-const API_URL = import.meta.env.VITE_API_URL
+import { apiRequest } from '../../lib/apiRequest'
 const BOOK_COVERS_BUCKET = 'book-covers'
 
 const emptyBook = {
@@ -121,61 +120,6 @@ async function compressBookCover(file, maxBytes = 48 * 1024) {
   } finally {
     imageBitmap.close?.()
   }
-}
-
-// -----------------------------------------
-// API REQUEST
-// -----------------------------------------
-
-async function apiRequest(endpoint, options = {}) {
-  if (!API_URL) {
-    throw new Error(
-      'VITE_API_URL is missing. Check your frontend .env file and restart your development server.'
-    )
-  }
-
-  const {
-    data: { session },
-    error: sessionError,
-  } = await supabase.auth.getSession()
-
-  if (sessionError) {
-    throw new Error(sessionError.message)
-  }
-
-  const headers = {
-    'Content-Type': 'application/json',
-    ...options.headers,
-  }
-
-  if (session?.access_token) {
-    headers.Authorization = `Bearer ${session.access_token}`
-  }
-
-  const response = await fetch(`${API_URL}${endpoint}`, {
-    ...options,
-    headers,
-  })
-
-  const responseText = await response.text()
-
-  let data = {}
-
-  try {
-    data = responseText ? JSON.parse(responseText) : {}
-  } catch {
-    data = { message: responseText }
-  }
-
-  if (!response.ok) {
-    throw new Error(
-      data.message ||
-      data.error ||
-      `Request failed with status ${response.status}.`
-    )
-  }
-
-  return data
 }
 
 // -----------------------------------------
