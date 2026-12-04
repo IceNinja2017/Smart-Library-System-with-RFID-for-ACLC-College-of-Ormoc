@@ -15,5 +15,9 @@ model Profile {
   borrowTransactions BorrowTransaction[]
   fines              Fine[]
 
+  @@index([approvalStatus, createdAt(sort: Desc)])
+  @@index([role, approvalStatus])
+  @@index([fullName])
+  @@index([outstandingBalance])
   @@map("profiles")
 }

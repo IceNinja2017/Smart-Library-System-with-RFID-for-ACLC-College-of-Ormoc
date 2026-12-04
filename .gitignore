@@ -162,3 +162,6 @@ coverage/
 
 # Optional: Exclude specific Postman environment files if they contain secrets
 # postman/*environment.json
+
+locustfile.py
+__pycache__/

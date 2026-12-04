@@ -9,4 +9,7 @@ model BookCopy {
 
   book               Book                @relation(fields: [bookId], references: [id], onDelete: Restrict)
   borrowTransactions BorrowTransaction[]
+
+  @@index([bookId, available])
+  @@index([status])
 }

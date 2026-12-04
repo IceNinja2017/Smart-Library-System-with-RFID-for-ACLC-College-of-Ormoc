@@ -12,4 +12,9 @@ model Book {
   updatedAt   DateTime  @updatedAt
 
   copies BookCopy[]
+
+  @@index([archivedAt, createdAt(sort: Desc)])
+  @@index([category, archivedAt])
+  @@index([title])
+  @@index([author])
 }
